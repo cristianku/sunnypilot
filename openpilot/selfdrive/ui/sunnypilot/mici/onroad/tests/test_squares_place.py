@@ -1,4 +1,4 @@
-import pyray as rl
+import raylib_nb as rl
 import pytest
 
 from openpilot.selfdrive.ui.sunnypilot.mici.onroad.final_speed_limit import final_box

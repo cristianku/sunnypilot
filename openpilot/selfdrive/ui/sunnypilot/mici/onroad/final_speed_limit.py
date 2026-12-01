@@ -6,7 +6,7 @@ See the LICENSE.md file in the root directory for more details.
 """
 import time
 
-import pyray as rl
+import raylib_nb as rl
 
 from openpilot.common.constants import CV
 from openpilot.selfdrive.ui.sunnypilot.mici.onroad.map_distance import MapAheadDistance

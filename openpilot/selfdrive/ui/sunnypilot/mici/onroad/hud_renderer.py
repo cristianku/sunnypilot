@@ -4,7 +4,7 @@ Copyright (c) 2021-, Haibin Wen, sunnypilot, and a number of other contributors.
 This file is part of sunnypilot and is licensed under the MIT License.
 See the LICENSE.md file in the root directory for more details.
 """
-import pyray as rl
+import raylib_nb as rl
 
 from openpilot.selfdrive.ui.mici.onroad.hud_renderer import HudRenderer
 from openpilot.selfdrive.ui.sunnypilot.onroad.blind_spot_indicators import BlindSpotIndicators
@@ -58,7 +58,3 @@ class HudRendererSP(HudRenderer):
       self._set_speed_alpha_filter.update(0)
       return
     super()._draw_set_speed(rect)
-
-  def _has_blind_spot_detected(self) -> bool:
-
-    return self.blind_spot_indicators.detected

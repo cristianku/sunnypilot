@@ -6,7 +6,7 @@ See the LICENSE.md file in the root directory for more details.
 """
 from openpilot.common.constants import CV
 
-# No pyray, ui_state or messaging here: the final limit's square (final_speed_limit.py) draws what this returns, and
+# No raylib, ui_state or messaging here: the final limit's square (final_speed_limit.py) draws what this returns, and
 # the rules can be tested without a screen.
 
 
