@@ -63,7 +63,7 @@ class AutoSpeed(Widget):
     return now < self._blink_until and int((self._blink_until - now) * BLINK_RATE) % 2 == 1
 
   def _render(self, rect: rl.Rectangle) -> None:
-    if not ui_state.speed_limit_auto_speed or ui_state.sm.recv_frame["carState"] < ui_state.started_frame:
+    if not ui_state.speed_limit_auto_speed or not ui_state.received_since_started("carState"):
       return
     if self._hidden_by_blink(rl.get_time()):
       return

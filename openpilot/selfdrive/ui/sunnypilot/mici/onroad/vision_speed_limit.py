@@ -90,7 +90,7 @@ class VisionSpeedLimit(Widget):
     self._road_type = sm['speedVisionSP'].roadType if sm.alive['speedVisionSP'] else ""
 
   def _render(self, rect: rl.Rectangle) -> None:
-    if not ui_state.speed_limit_vision_display or ui_state.sm.recv_frame["carState"] < ui_state.started_frame:
+    if not ui_state.speed_limit_vision_display or not ui_state.received_since_started("carState"):
       return
 
     box = vision_box(rect, ui_state.speed_limit_final_display)

@@ -71,7 +71,7 @@ class FinalSpeedLimit(Widget):
     self._map_distance = distance if alive and source == "map" else ""
 
   def _render(self, rect: rl.Rectangle) -> None:
-    if not ui_state.speed_limit_final_display or ui_state.sm.recv_frame["carState"] < ui_state.started_frame:
+    if not ui_state.speed_limit_final_display or not ui_state.received_since_started("carState"):
       return
 
     box = final_box(rect)

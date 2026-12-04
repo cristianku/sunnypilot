@@ -99,7 +99,8 @@ class SignReading(Widget):
   name, crossed out at its end) goes in a small box under the square, red too while in view, until the next sign is
   read, and leaves the limit in the square (square_and_road). It blinks from the moment the network sees a sign until
   the car passes it (sign_ahead, blink), then stands still; soundd beeps on every sign read. No metres are shown. A
-  dash before the first sign or without speedvisiond. All of it is for debugging and is to go. Drawn under the vision square, so the pulse slides under it; the drawing changes nothing."""
+  dash before the first sign or without speedvisiond. All of it is for debugging and is to go. Drawn under the vision
+  square, so the pulse slides under it; the drawing changes nothing."""
   def __init__(self):
     super().__init__()
     self._font: rl.Font = gui_app.font(FontWeight.BOLD)
@@ -140,7 +141,7 @@ class SignReading(Widget):
                       CROSS, color)
 
   def _render(self, rect: rl.Rectangle) -> None:
-    if not ui_state.speed_limit_vision_display or ui_state.sm.recv_frame["carState"] < ui_state.started_frame:
+    if not ui_state.speed_limit_vision_display or not ui_state.received_since_started("carState"):
       return
 
     box = reading_box(rect, ui_state.speed_limit_final_display)
