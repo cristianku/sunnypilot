@@ -77,7 +77,7 @@ class VisionSpeedLimit(Widget):
   def __init__(self):
     super().__init__()
     self._font: rl.Font = gui_app.font(FontWeight.BOLD)
-    self._eye: rl.Texture = gui_app.texture("icons_mici/onroad/eye_fill.png", EYE_WIDTH, EYE_HEIGHT)
+    self._eye: rl.Texture = gui_app.texture("icons_mici/onroad/driver_monitoring/eye.png", EYE_WIDTH, EYE_HEIGHT)
     self._speed_limit: float = 0.
     self._road_type: str = ""
 
