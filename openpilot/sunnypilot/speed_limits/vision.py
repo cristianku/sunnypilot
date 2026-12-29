@@ -19,7 +19,8 @@ import math
 import numpy as np
 
 SIGNNET_WIDTH = 896
-SIGNNET_HEIGHT = 288  # the top of the frame scaled to SIGNNET_WIDTH: 97 % of the signs end above row 420 of 760
+SIGNNET_HEIGHT = 288
+SIGNNET_BANDS = ((SIGNNET_WIDTH, SIGNNET_HEIGHT), (1344, 416))
 SIGNNET_STRIDE = 8
 MAX_BOXES = 5  # the classifier takes about 6 ms a box on the Adreno
 MIN_BOX_SCORE = 0.3
@@ -399,23 +400,37 @@ def yuv_to_rgb(y: np.ndarray, uv: np.ndarray, top: int, bottom: int, left: int, 
   return pairs.reshape(3, 2 * (r1 - r0), 2 * (c1 - c0))[:, dy:dy + bottom - top, dx:dx + right - left]
 
 
+def signnet_band(contract: dict) -> tuple[int, int]:
+  """The band's width and height from the ONNX contract. The decoder needs the matching stride-8 grid."""
+  for width, height in SIGNNET_BANDS:
+    if (contract["input"]["shape"] == [1, 3, height, width] and contract["stride"] == SIGNNET_STRIDE and
+        contract["output"]["shape"] == [1, 5, height // SIGNNET_STRIDE, width // SIGNNET_STRIDE]):
+      return width, height
+  raise ValueError("Unsupported SignNet input or output grid")
+
+
 class SignNetInput:
-  """SignNet's input for frames of one size: the frame scaled to SIGNNET_WIDTH and its top SIGNNET_HEIGHT rows,
-  as float 0..1 (1, 3, SIGNNET_HEIGHT, SIGNNET_WIDTH)."""
-  def __init__(self, width: int, height: int):
+  """Scale a frame to the cutter's width and take its top rows, RGB float 0..1."""
+  def __init__(self, width: int, height: int, band: tuple[int, int] = SIGNNET_BANDS[0]):
+    if band not in SIGNNET_BANDS:
+      raise ValueError("Unsupported SignNet band")
+    band_width, band_height = band
     self.width, self.height = width, height
-    self.scale = width / SIGNNET_WIDTH  # a band pixel in frame pixels
-    self.columns = ColumnResampler(width, SIGNNET_WIDTH) if width != SIGNNET_WIDTH else None
-    rows_index, rows_fixed = resample_coefficients(height, round(height * SIGNNET_WIDTH / width))
-    self.rows = rows_index[:SIGNNET_HEIGHT], rows_fixed[:SIGNNET_HEIGHT]
-    self.used_rows = int(self.rows[0].max()) + 1
+    self.scale = width / band_width  # a band pixel in frame pixels
+    self.columns = ColumnResampler(width, band_width) if width != band_width else None
+    self.rows = None
+    self.used_rows = band_height
+    if self.columns is not None:
+      rows_index, rows_fixed = resample_coefficients(height, round(height * band_width / width))
+      self.rows = rows_index[:band_height], rows_fixed[:band_height]
+      self.used_rows = int(self.rows[0].max()) + 1
 
   def band(self, y: np.ndarray, uv: np.ndarray) -> np.ndarray:
-    """The band as uint8 planes (3, SIGNNET_HEIGHT, SIGNNET_WIDTH)."""
+    """At native width the top rows already have the correct size."""
     planes = yuv_to_rgb(y, uv, 0, self.used_rows, 0, self.width)
-    if self.columns is not None:
-      planes = self.columns(planes)
-    return resample_rows(planes, *self.rows)
+    if self.columns is None or self.rows is None:
+      return planes
+    return resample_rows(self.columns(planes), *self.rows)
 
   def __call__(self, y: np.ndarray, uv: np.ndarray) -> np.ndarray:
     pixels = self.band(y, uv)[None].astype(np.float32)

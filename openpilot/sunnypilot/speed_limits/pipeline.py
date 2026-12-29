@@ -57,6 +57,7 @@ class Networks:
     self.name = f"speed-limits {manifest['version']}"
     self.settings: dict = manifest.get("settings") if isinstance(manifest.get("settings"), dict) else {}
     self.finder = directory / manifest["finder"]["file"]
+    self.finder_band = vision.signnet_band(json.loads((directory / manifest["finder"]["contract"]).read_text()))
     self.classifier = directory / manifest["classifier"]["file"]
     contract = json.loads((directory / manifest["classifier"]["contract"]).read_text())
     self.classes: list[str] = contract["output"]["classes"]
@@ -127,7 +128,7 @@ class SpeedVision:
     self.road_types = road_types if reader is None else None
     self.ruler = ruler
     self.require_full_signs = require_full_signs
-    self.signnet_input = vision.SignNetInput(width, height)
+    self.signnet_input = vision.SignNetInput(width, height, files.finder_band)
     # GPS selects only a country and sign unit. No map speed/road/junction data enters vision.
     self.settings_country = settings_country
     self.gps_country: str | None = None

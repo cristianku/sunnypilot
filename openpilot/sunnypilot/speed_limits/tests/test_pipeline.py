@@ -28,7 +28,7 @@ def sign(name="maximum_speed:50", confidence=0.95, box=(600, 200, 640, 240)):
 
 
 def files(**settings):
-  return NS(name="synthetic", settings=settings, classes=["maximum_speed:50"])
+  return NS(name="synthetic", settings=settings, classes=["maximum_speed:50"], finder_band=(896, 288))
 
 
 @pytest.fixture
@@ -82,14 +82,22 @@ class Brain:
     self.speed_limit = 80 / 3.6
 
 
-def test_a_release_is_read_from_its_directory(tmp_path):
+@pytest.mark.parametrize("band", [(896, 288), (1344, 416)])
+def test_a_release_is_read_from_its_directory(tmp_path, band):
   manifest = {"format": 2, "version": "2026-11-10", "finder": {"file": "signnet.onnx", "contract": "signnet.json"},
               "classifier": {"file": "classifier.onnx", "contract": "classifier.json"},
               "decider": {"file": "decider.onnx", "contract": "decider.json"}, "settings": {"min_confidence": 0.8}}
   (tmp_path / "speed_limits.json").write_text(json.dumps(manifest))
+  w, h = band
+  finder = {"stride": 8, "input": {"shape": [1, 3, h, w]}, "output": {"shape": [1, 5, h // 8, w // 8]}}
+  (tmp_path / "signnet.json").write_text(json.dumps(finder))
   (tmp_path / "classifier.json").write_text(json.dumps({"output": {"classes": ["maximum_speed:50", "cancellation"]}}))
   (tmp_path / "decider.json").write_text(json.dumps({"task": "decider"}))
   found = pipeline.release(tmp_path)
+  assert found.finder_band == band
+  speed = pipeline.SpeedVision(found, WIDTH, HEIGHT, 0, None, None)
+  assert speed.signnet_input(Y, UV).shape == (1, 3, h, w)
+  assert speed.signnet_input.scale == WIDTH / w
   assert found.name == "speed-limits 2026-11-10" and found.classes == ["maximum_speed:50", "cancellation"]
   assert (found.finder, found.classifier, found.decider) == tuple(tmp_path / name for name in
                                                                  ("signnet.onnx", "classifier.onnx", "decider.onnx"))
@@ -102,6 +110,10 @@ def test_a_release_is_read_from_its_directory(tmp_path):
   contract = {"output": {"classes": ["maximum_speed:50"]}, "country_input": country_input}
   (tmp_path / "classifier.json").write_text(json.dumps(contract))
   assert pipeline.release(tmp_path).classifier_countries == ("unknown", "DE")
+  for invalid in ({"stride": 4}, {"input": {"shape": [1, 3, 432, 1344]}}, {"output": {"shape": [1, 5, 52, 112]}}):
+    (tmp_path / "signnet.json").write_text(json.dumps(finder | invalid))
+    assert pipeline.release(tmp_path) is None
+  (tmp_path / "signnet.json").write_text(json.dumps(finder))
   country_input["shape"] = [1, 3]
   (tmp_path / "classifier.json").write_text(json.dumps(contract))
   assert pipeline.release(tmp_path) is None

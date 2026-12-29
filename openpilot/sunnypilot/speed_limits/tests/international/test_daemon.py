@@ -83,7 +83,7 @@ def run_daemon(candidate, vision, country, settings, osm_country, gps_fix_until=
     def get_bool(self, key):
       return False
 
-  files = NS(settings=settings, name='synthetic', finder='finder', classifier='classifier', road_type=None,
+  files = NS(settings=settings, name='synthetic', finder='finder', finder_band=(896, 288), classifier='classifier', road_type=None,
              brain='brain' if reader is not None else None, brain_contract=brain_contract, classes=['maximum_speed:30'],
              decider='decider' if ruler is not None else None, decider_contract={})
   signs = [dict(box=[0, 0, 10, 10], confidence=0.99, speed=30.0, **{'class': 'maximum_speed:30'})]

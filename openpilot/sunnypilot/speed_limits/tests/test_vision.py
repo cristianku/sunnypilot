@@ -75,14 +75,15 @@ def test_nv12_planes_with_stride():
   assert y[1, 0] == 128 % 256 and uv[1, 2] == (128 * 4 + 128 + 2) % 256
 
 
-def test_signnet_input_shape():
+@pytest.mark.parametrize("band,rows", [((896, 288), 432), ((1344, 416), 416)])
+def test_signnet_input_shape(band, rows):
   height, width = 760, 1344
   y, uv = nv12(np.full((height, width), 235), np.full((height // 2, width // 2), 128), np.full((height // 2, width // 2), 128))
-  signnet_input = vision.SignNetInput(width, height)
+  signnet_input = vision.SignNetInput(width, height, band)
   x = signnet_input(y, uv)
-  assert x.shape == (1, 3, vision.SIGNNET_HEIGHT, vision.SIGNNET_WIDTH) and x.dtype == np.float32
+  assert x.shape == (1, 3, band[1], band[0]) and x.dtype == np.float32
   assert np.all(x == 1.0)
-  assert signnet_input.used_rows == 432 and signnet_input.scale == 1.5
+  assert signnet_input.used_rows == rows and signnet_input.scale == width / band[0]
 
 
 def test_signnet_boxes():
@@ -163,15 +164,19 @@ def test_class_hours(name, hours):
   assert vision.class_hours(name) == hours
 
 
-def test_read_signs():
-  output = np.zeros((1, 5, 36, 112), dtype=np.float32)
+@pytest.mark.parametrize("band", vision.SIGNNET_BANDS)
+def test_read_signs(band):
+  width, height = band
+  signnet_input = vision.SignNetInput(1344, 760, band)
+  output = np.zeros((1, 5, height // 8, width // 8), dtype=np.float32)
   output[0, 0, 10, 20], output[0, 0, 20, 50] = 0.9, 0.8
   output[0, 1:3] = np.log(20)
   classes = ["maximum_speed:50", "maximum_speed:80", "not_a_sign"]
   answers = iter([np.array([[5.0, 0.0, 0.0]]), np.array([[0.0, 0.5, 0.0]])])
   y, uv = nv12(np.full((760, 1344), 128), np.full((380, 672), 128), np.full((380, 672), 128))
-  signs = vision.read_signs(y, uv, vision.SignNetInput(1344, 760), lambda x: output, lambda x: next(answers), classes)
+  signs = vision.read_signs(y, uv, signnet_input, lambda x: output, lambda x: next(answers), classes)
   assert [(sign["class"], sign["speed"]) for sign in signs] == [("maximum_speed:50", 50), ("maximum_speed:80", None)]
+  assert signs[0]["box"] == pytest.approx([v * 1344 / width for v in (150, 70, 170, 90)])
 
   # With the planes of a higher definition SignNet stays on y and uv and the crops come from them
   answers = iter([np.array([[5.0, 0.0, 0.0]]), np.array([[0.0, 0.5, 0.0]])])
@@ -182,10 +187,10 @@ def test_read_signs():
     return next(answers)
 
   full = nv12(np.full((1520, 2688), 255), np.full((760, 1344), 128), np.full((760, 1344), 128))
-  signs = vision.read_signs(y, uv, vision.SignNetInput(1344, 760), lambda x: output, classifier, classes, full)
+  signs = vision.read_signs(y, uv, signnet_input, lambda x: output, classifier, classes, full)
   assert [sign["box"] for sign in signs] == [sign["box"] for sign in vision.read_signs(
-    y, uv, vision.SignNetInput(1344, 760), lambda x: output, lambda x: np.array([[5.0, 0.0, 0.0]]), classes)]
-  assert all(crop.max() > 1.5 for crop in crops)  # white, where the low frame is grey
+    y, uv, signnet_input, lambda x: output, lambda x: np.array([[5.0, 0.0, 0.0]]), classes)]
+  assert len(crops) == 2 and all(crop.shape == (1, 3, 160, 160) and crop.max() > 1.5 for crop in crops)
 
 
 def test_memory_confirms_and_holds():
