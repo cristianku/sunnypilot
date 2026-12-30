@@ -110,6 +110,8 @@ class LongitudinalPlannerSP:
 
     # Smart Cruise Control: off in Smartspeed, the speed for curves is the network's (its toggles stay as they are)
     self.scc.update(sm, long_enabled and not self.sla.smartspeed, long_override, v_ego, a_ego, v_cruise)
+    # Use the mode and Vision setting read in this cycle, including on a mode change.
+    self._update_curve_speed()
 
     targets = {
       LongitudinalPlanSource.cruise: (v_cruise, a_ego),
@@ -123,14 +125,12 @@ class LongitudinalPlannerSP:
     return self.output_v_target, self.output_a_target
 
   def _update_curve_speed(self) -> None:
-    # with Smart Cruise Control vision on, curve slowdown is its job, not upstream's e2e curve offset
-    scc_curves = self.scc.vision.enabled and self.openpilot_longitudinal
+    # Only an available SCC Vision can replace upstream's e2e curve offset.
+    scc_curves = not self.sla.smartspeed and self.scc.vision.enabled and self.openpilot_longitudinal
     if scc_curves != isinstance(self.curve_speed, NoCurveSpeed):
       self.curve_speed = NoCurveSpeed() if scc_curves else CurveSpeed(self.dt)
 
   def update(self, sm: messaging.SubMaster) -> None:
-    self._update_curve_speed()
-
     self.events_sp.clear()
     self.e2e_alerts_helper.update(sm, self.events_sp)
 

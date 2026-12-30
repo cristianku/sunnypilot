@@ -251,6 +251,8 @@ sections:
 - id: smart_cruise
   title: Smart Cruise Control
   description: ''
+  visibility:
+  - &outside_smartspeed {type: param_compare, key: SpeedLimitMode, op: '<', value: 4}
   enablement:
   - type: any
     conditions:
@@ -266,6 +268,7 @@ sections:
     title: Vision
     description: Use vision path predictions to estimate the appropriate speed to drive through turns ahead.
     visibility:
+    - *outside_smartspeed
     - type: any
       conditions:
       - type: capability
@@ -288,6 +291,7 @@ sections:
     title: Map
     description: Use map data to estimate the appropriate speed to drive through turns ahead.
     visibility:
+    - *outside_smartspeed
     - type: any
       conditions:
       - type: capability

@@ -5,6 +5,9 @@ This file is part of sunnypilot and is licensed under the MIT License.
 See the LICENSE.md file in the root directory for more details.
 """
 
+from types import SimpleNamespace
+from unittest.mock import Mock
+
 from openpilot.common.parameterized import parameterized
 
 from openpilot.cereal import custom
@@ -16,8 +19,10 @@ from openpilot.common.constants import CV
 from openpilot.common.params import Params
 from openpilot.common.realtime import DT_MDL
 from openpilot.selfdrive.car.cruise import V_CRUISE_UNSET
+from openpilot.selfdrive.controls.lib.curve_speed import CurveSpeed
 from openpilot.sunnypilot import PARAMS_UPDATE_PERIOD
 from openpilot.sunnypilot.selfdrive.car import interfaces as sunnypilot_interfaces
+from openpilot.sunnypilot.selfdrive.controls.lib.longitudinal_planner import LongitudinalPlannerSP, NoCurveSpeed
 from openpilot.sunnypilot.selfdrive.controls.lib.speed_limit import PCM_LONG_REQUIRED_MAX_SET_SPEED
 from openpilot.sunnypilot.selfdrive.controls.lib.speed_limit.common import Mode, Policy
 from openpilot.sunnypilot.selfdrive.controls.lib.speed_limit.speed_limit_assist import SpeedLimitAssist, ACTIVE_STATES
@@ -142,6 +147,34 @@ class TestSmartspeed(OpenpilotTestCase):
     self.sla.frame = 0
     self.sla.update_params()
     assert self.params.get("SpeedLimitPolicy", return_default=True) == Policy.vision_only
+
+  @parameterized.expand([(False, False), (False, True), (True, False), (True, True)])
+  def test_curve_settings_on_mode_change(self, vision, maps):
+    self.params.put_bool("SmartCruiseControlVision", vision, block=True)
+    self.params.put_bool("SmartCruiseControlMap", maps, block=True)
+    planner = LongitudinalPlannerSP(self.sla.CP, self.sla.CP_SP, None)
+    planner.dt = DT_MDL
+    planner.curve_speed = CurveSpeed(DT_MDL)
+    planner.resolver = Mock(speed_limit_valid=True, speed_limit=20., speed_limit_final_last=20., distance=0.)
+    sm = {
+      'carState': SimpleNamespace(vCruise=90., vCruiseCluster=90.),
+      'carControl': SimpleNamespace(enabled=True, cruiseControl=SimpleNamespace(override=False)),
+      'controlsState': SimpleNamespace(forceDecel=False, curvature=0.),
+      'modelV2': SimpleNamespace(orientationRate=SimpleNamespace(z=[0.2]), velocity=SimpleNamespace(x=[20.])),
+      planner.scc.map.gps_location_service: SimpleNamespace(latitude=0., longitude=0.),
+    }
+    for mode in (Mode.assist, Mode.smartspeed, Mode.assist):
+      self.params.put("SpeedLimitMode", int(mode), block=True)
+      planner.sla.frame = 0  # the cycle in which the mode is read
+      planner.update_targets(sm, 20., 0., 25.)
+      use_vision = vision and mode != Mode.smartspeed
+      assert planner.scc.vision.is_enabled == use_vision
+      assert planner.scc.map.is_enabled == (maps and mode != Mode.smartspeed)
+      assert isinstance(planner.curve_speed, NoCurveSpeed if use_vision else CurveSpeed)
+      if mode == Mode.smartspeed:
+        assert planner.scc.vision.output_v_target == planner.scc.map.output_v_target == V_CRUISE_UNSET
+    assert self.params.get_bool("SmartCruiseControlVision") == vision
+    assert self.params.get_bool("SmartCruiseControlMap") == maps
 
   def test_map_data_vision_becomes_smartspeed(self):
     # Map Data + Vision is no longer offered: a stored 5 becomes Smartspeed (6), in any mode

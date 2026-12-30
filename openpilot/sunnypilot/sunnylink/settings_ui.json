@@ -1000,6 +1000,14 @@
           "id": "smart_cruise",
           "title": "Smart Cruise Control",
           "description": "",
+          "visibility": [
+            {
+              "type": "param_compare",
+              "key": "SpeedLimitMode",
+              "op": "<",
+              "value": 4
+            }
+          ],
           "enablement": [
             {
               "type": "any",
@@ -1024,6 +1032,12 @@
               "title": "Vision",
               "description": "Use vision path predictions to estimate the appropriate speed to drive through turns ahead.",
               "visibility": [
+                {
+                  "type": "param_compare",
+                  "key": "SpeedLimitMode",
+                  "op": "<",
+                  "value": 4
+                },
                 {
                   "type": "any",
                   "conditions": [
@@ -1064,6 +1078,12 @@
               "title": "Map",
               "description": "Use map data to estimate the appropriate speed to drive through turns ahead.",
               "visibility": [
+                {
+                  "type": "param_compare",
+                  "key": "SpeedLimitMode",
+                  "op": "<",
+                  "value": 4
+                },
                 {
                   "type": "any",
                   "conditions": [
